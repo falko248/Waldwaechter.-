@@ -1464,7 +1464,10 @@
         <button class="subtab-btn" data-parent="profile" data-subtab="profile-cosmetics" type="button">Kosmetik (20)</button>
       </div>
       <div id="subpanel-profile-name" class="subpanel active">
-        <div class="sub-muted" style="margin-bottom:4px;">Account-Pilz-ID: <b id="profileCodeText">PILZ-0000</b></div>
+        <div class="sub-muted" style="margin-bottom:4px;display:flex;align-items:center;justify-content:space-between;gap:6px;">
+          <span>Account-Pilz-ID: <b id="profileCodeText">PILZ-0000</b></span>
+          <button id="changePilzIdBtn" class="game-btn btn-purple btn-sm" style="padding:2px 8px;font-size:9.5px;" type="button">🔄 ID ändern</button>
+        </div>
         <div class="chat-row">
           <input id="profileNameInput" class="chat-input" type="text" maxlength="20" placeholder="Dein Name" />
           <button id="saveProfileNameBtn" class="game-btn btn-green btn-sm" type="button">Speichern</button>
@@ -3316,7 +3319,7 @@
         } catch (err) { showRuntimeError(err && err.message ? err.message : "Canvas-Fehler"); }
       }
 
-      /* Sporen-Fang Minigame (isoliertes Modal mit sauberem Cleanup) */
+      /* Sporen-Fang Minigame */
       const mgCanvas = document.getElementById("minigameCanvas");
       const mgCtx = mgCanvas ? mgCanvas.getContext("2d") : null;
       const minigame = {
@@ -4369,191 +4372,265 @@
         }
 
         const s = state.chatSession || {};
-        if (!s.joined || !s.room) return toast("Zuerst Raum beitreten!");
-        const all = JSON.parse(localStorage.getItem(CHAT_ROOMS_KEY) || "{}") || {};
-        const key = s.room + "::" + (s.pass || "");
-        all[key] = all[key] || [];
-        all[key].push(payload);
-        localStorage.setItem(CHAT_ROOMS_KEY, JSON.stringify(all));
-        if (inp) inp.value = "";
-        renderChatUi();
+        if (!s.joined || !s.room) return toast("Zuerst einem Freundes-Raum beitreten!");
+        try {
+          const key = s.room + "::" + (s.pass || "");
+          const all = JSON.parse(localStorage.getItem(CHAT_ROOMS_KEY) || "{}") || {};
+          all[key] = Array.isArray(all[key]) ? all[key] : [];
+          all[key].push(payload);
+          localStorage.setItem(CHAT_ROOMS_KEY, JSON.stringify(all));
+          if (inp) inp.value = "";
+          renderChatUi();
+        } catch (_) {}
       }
 
       function bindUI() {
-        document.querySelectorAll(".dock-btn").forEach(function (btn) {
-          btn.onclick = function () {
-            document.querySelectorAll(".dock-btn").forEach(function (b) { b.classList.remove("active"); });
-            btn.classList.add("active");
-            document.querySelectorAll(".tab-view").forEach(function (v) { v.classList.remove("active"); });
-            const view = document.getElementById("tab-" + btn.dataset.tab); if (view) view.classList.add("active");
-          };
-        });
-        document.querySelectorAll(".subtab-btn[data-subtab]").forEach(function (btn) {
-          btn.onclick = function () {
-            const p = btn.dataset.parent, sub = btn.dataset.subtab;
-            document.querySelectorAll('.subtab-btn[data-parent="' + p + '"]').forEach(function (b) { b.classList.remove("active"); });
-            btn.classList.add("active");
-            ["skills", "pets", "guild", "stats-overview", "gacha", "shop", "profile-name", "profile-title", "profile-cosmetics"].forEach(function (id) {
-              const el = document.getElementById("subpanel-" + id);
-              if (el && (p === "companions" && (id === "skills" || id === "pets") || p === "stats" && (id === "guild" || id === "stats-overview") || p === "market" && (id === "gacha" || id === "shop") || p === "profile" && id.indexOf("profile-") === 0)) {
-                el.classList.toggle("active", id === sub);
-              }
-            });
-          };
-        });
-        document.getElementById("chatToggleBtn").onclick = function () { const p = document.getElementById("chatPanel"); p.classList.toggle("open"); document.getElementById("chatArrow").textContent = p.classList.contains("open") ? "▼" : "▲"; };
-        document.getElementById("chatTabGlobal").onclick = function () { state.chatMode = "global"; saveState(); renderChatUi(); };
-        document.getElementById("chatTabFriends").onclick = function () { state.chatMode = "friends"; saveState(); renderChatUi(); };
-        document.getElementById("globalChatClearBtn").onclick = function () {
-          if (!state.adminUnlocked) return toast("Nur mit Admin-Code möglich.");
-          clearGlobalChatFeed();
-        };
-        document.getElementById("chatJoinBtn").onclick = function () { const r = (document.getElementById("chatRoomInput").value || "").trim(), p = (document.getElementById("chatPassInput").value || "").trim(); if (!r) return toast("Raumname eingeben"); state.chatSession = { joined: true, room: r, pass: p }; saveState(); renderChatUi(); };
-        document.getElementById("chatLeaveBtn").onclick = function () { state.chatSession = { joined: false, room: "", pass: "" }; saveState(); renderChatUi(); };
-        document.getElementById("chatSendBtn").onclick = sendCurrentChatMessage;
-        document.getElementById("chatMsgInput").onkeydown = function (ev) { if (ev.key === "Enter") { ev.preventDefault(); sendCurrentChatMessage(); } };
+        document.querySelectorAll(".dock-btn").forEach(function (btn) { btn.onclick = function () { const t = btn.dataset.tab; document.querySelectorAll(".dock-btn").forEach(function (b) { b.classList.toggle("active", b === btn); }); document.querySelectorAll(".tab-view").forEach(function (v) { v.classList.toggle("active", v.id === "tab-" + t); }); }; });
+        document.querySelectorAll(".subtab-btn[data-parent]").forEach(function (btn) { btn.onclick = function () { const p = btn.dataset.parent, sub = btn.dataset.subtab; btn.parentElement.querySelectorAll(".subtab-btn").forEach(function (b) { b.classList.toggle("active", b === btn); }); if (p === "companions") { document.getElementById("subpanel-skills").classList.toggle("active", sub === "skills"); document.getElementById("subpanel-pets").classList.toggle("active", sub === "pets"); } else if (p === "stats") { document.getElementById("subpanel-guild").classList.toggle("active", sub === "guild"); document.getElementById("subpanel-stats-overview").classList.toggle("active", sub === "stats-overview"); } else if (p === "market") { document.getElementById("subpanel-gacha").classList.toggle("active", sub === "gacha"); document.getElementById("subpanel-shop").classList.toggle("active", sub === "shop"); } else if (p === "profile") { document.getElementById("subpanel-profile-name").classList.toggle("active", sub === "profile-name"); document.getElementById("subpanel-profile-title").classList.toggle("active", sub === "profile-title"); document.getElementById("subpanel-profile-cosmetics").classList.toggle("active", sub === "profile-cosmetics"); } }; });
 
         document.getElementById("speedBtn").onclick = function () { state.speed = Number(state.speed) === 2 ? 1 : 2; saveState(); renderHUD(); };
         document.getElementById("autoBtn").onclick = function () { state.auto = !state.auto; saveState(); renderHUD(); };
         document.getElementById("saveBtn").onclick = function () { saveGame(true); };
         document.getElementById("resetBtn").onclick = function () { openModal("deleteSaveModal"); };
         document.getElementById("confirmDeleteSaveBtn").onclick = function () {
-          const keepCode = getOrCreateAccountPilzId(state.playerCode);
+          stopMinigameLoop();
+          if (arenaAnim.raf) { cancelAnimationFrame(arenaAnim.raf); arenaAnim.raf = null; }
+          arenaAnim.active = false;
+          const preservedId = getOrCreateAccountPilzId(state.playerCode);
           try {
             localStorage.removeItem(STORAGE_KEY);
             localStorage.removeItem("waldwachter_sporen_chronik_v4");
             localStorage.removeItem("waldwachter_sporen_chronik_v3");
+            localStorage.setItem(PLAYER_ACCOUNT_ID_KEY, preservedId);
           } catch (_) {}
-          pendingLampQueue = [];
-          stopMinigameLoop();
           state = createInitialState();
-          state.playerCode = keepCode;
+          state.playerCode = preservedId;
+          pendingLampQueue = [];
           combat.heroHp = calcStats().maxHp;
-          combat.damageWindowTotal = 0;
-          combat.damageWindowElapsed = 0;
-          combat.combatLogs = [];
+          combat.cooldowns = [0, 0, 0, 0];
+          combat.skillAnims = [];
+          combat.sparks = [];
+          combat.floats = [];
           resetEnemy();
           saveState();
           saveLbEntry(getLocalEntry());
           closeModal("deleteSaveModal");
           renderAll();
-          toast("Spielstand wurde endgültig gelöscht.");
+          toast("Spielstand gelöscht. ID " + preservedId + " bleibt erhalten.");
         };
+
         document.getElementById("buyLampsBtn").onclick = function () { if (state.gems < 90) return toast("90 💎 benötigt"); state.gems -= 90; state.lamps += 5; saveState(); renderAll(); };
         document.getElementById("pullLamp1Btn").onclick = function () { openLamps(1); };
         document.getElementById("pullLamp10Btn").onclick = function () { openLamps(10); };
-        const lampAutoSellSel = document.getElementById("lampAutoSellSelect");
-        if (lampAutoSellSel) {
-          lampAutoSellSel.value = state.lampAutoSellRarity || "none";
-          lampAutoSellSel.onchange = function () {
-            state.lampAutoSellRarity = lampAutoSellSel.value || "none";
+        document.getElementById("lampSellBtn").onclick = window.sellPendingLampItem;
+        document.getElementById("lampEquipBtn").onclick = window.equipPendingLampItem;
+        document.getElementById("trainBtn").onclick = function () {
+          const cost = Math.round(120 * Math.pow(1.22, state.trainLv - 1));
+          if (state.gold < cost) return toast(cost + " 🪙 benötigt");
+          state.gold -= cost;
+          state.trainLv += 1;
+          advanceQuestProgress("train", 1);
+          saveState();
+          renderAll();
+        };
+
+        const autoSellSelect = document.getElementById("lampAutoSellSelect");
+        if (autoSellSelect) {
+          autoSellSelect.value = state.lampAutoSellRarity || "none";
+          autoSellSelect.onchange = function () {
+            state.lampAutoSellRarity = autoSellSelect.value || "none";
             saveState();
             toast("Auto-Verkauf aktualisiert.");
           };
         }
-        document.getElementById("lampEquipBtn").onclick = function () { window.equipPendingLampItem(); };
-        document.getElementById("lampSellBtn").onclick = function () { window.sellPendingLampItem(); };
-        document.getElementById("trainBtn").onclick = function () { const cost = Math.round(120 * Math.pow(1.22, state.trainLv - 1)); if (state.gold < cost) return toast("Nicht genug Gold"); state.gold -= cost; state.trainLv += 1; advanceQuestProgress("train", 1); saveState(); renderAll(); };
+
+        const dpsToggleBtn = document.getElementById("dpsToggleBtn");
+        if (dpsToggleBtn) {
+          dpsToggleBtn.onclick = function () {
+            const body = document.getElementById("dpsDrawerBody");
+            const arrow = document.getElementById("dpsArrow");
+            if (!body) return;
+            const open = body.classList.toggle("open");
+            if (arrow) arrow.textContent = open ? "▲" : "▼";
+            if (open) renderHUD();
+          };
+        }
+
+        const bossInterruptBtn = document.getElementById("bossInterruptBtn");
+        if (bossInterruptBtn) {
+          bossInterruptBtn.onclick = function () {
+            if (!combat.bossTelegraphActive) return;
+            combat.bossTelegraphActive = false;
+            combat.enemyAttackTimer = 2.6;
+            const st = calcStats();
+            const dmg = Math.round(st.atk * 1.9);
+            combat.enemyHp -= dmg;
+            combat.damageWindowTotal += dmg;
+            pushCombatLog("⚡ Boss gekontert: -" + dmg);
+            spawnSparks(canvasW * 0.74, canvasH * 0.56, "#fde047", 18);
+            spawnFloat("KONTER -" + dmg, 0.74, 0.35, "#fde047");
+            checkEnemyDefeated();
+            renderHUD();
+          };
+        }
+
         document.getElementById("gachaSkill1Btn").onclick = function () { rollGacha("skill", 1, 25); };
         document.getElementById("gachaSkill10Btn").onclick = function () { rollGacha("skill", 10, 220); };
         document.getElementById("gachaPet1Btn").onclick = function () { rollGacha("pet", 1, 30); };
         document.getElementById("gachaPet10Btn").onclick = function () { rollGacha("pet", 10, 260); };
 
+        document.getElementById("chatToggleBtn").onclick = function () { const p = document.getElementById("chatPanel"); p.classList.toggle("open"); document.getElementById("chatArrow").textContent = p.classList.contains("open") ? "▼" : "▲"; renderChatUi(); };
+        document.getElementById("chatTabGlobal").onclick = function () { state.chatMode = "global"; saveState(); renderChatUi(); };
+        document.getElementById("chatTabFriends").onclick = function () { state.chatMode = "friends"; saveState(); renderChatUi(); };
+        document.getElementById("globalChatClearBtn").onclick = function () {
+          if (!state.adminUnlocked) return toast("Nur über Code möglich.");
+          clearGlobalChatFeed();
+        };
+        document.getElementById("chatJoinBtn").onclick = function () { const r = (document.getElementById("chatRoomInput").value || "").trim(), pw = (document.getElementById("chatPassInput").value || "").trim(); if (!r) return toast("Raumname eingeben"); state.chatSession = { joined: true, room: r, pass: pw }; saveState(); renderChatUi(); };
+        document.getElementById("chatLeaveBtn").onclick = function () { state.chatSession = { joined: false, room: "", pass: "" }; saveState(); renderChatUi(); };
+        document.getElementById("chatSendBtn").onclick = sendCurrentChatMessage;
+        document.getElementById("chatMsgInput").onkeydown = function (ev) { if (ev.key === "Enter") { ev.preventDefault(); sendCurrentChatMessage(); } };
+
         document.getElementById("heroProfileBtn").onclick = function () { renderProfileModal(); openModal("profileModal"); };
-        document.getElementById("saveProfileNameBtn").onclick = function () { const v = (document.getElementById("profileNameInput").value || "").trim(); if (!v) return; state.nickname = v.slice(0, 20); saveState(); saveLbEntry(getLocalEntry()); renderAll(); toast("Name gespeichert!"); };
+        document.getElementById("changePilzIdBtn").onclick = function () {
+          const nextId = "PILZ-" + Math.floor(1000 + Math.random() * 9000);
+          state.playerCode = nextId;
+          try { localStorage.setItem(PLAYER_ACCOUNT_ID_KEY, nextId); } catch (_) {}
+          saveLbEntry(getLocalEntry());
+          saveState();
+          renderProfileModal();
+          renderHUD();
+          toast("Neue Pilz-ID: " + nextId);
+        };
+        document.getElementById("saveProfileNameBtn").onclick = function () { const n = (document.getElementById("profileNameInput").value || "").trim(); if (!n) return; state.nickname = n; saveLbEntry(getLocalEntry()); saveState(); renderAll(); toast("Name gespeichert!"); };
         document.getElementById("ownerCodeRedeemBtn").onclick = function () {
-          const code = (document.getElementById("ownerCodeInput").value || "").trim();
-          if (code === "PILZ-OWNER-2026") {
-            state.adminUnlocked = true;
+          const raw = (document.getElementById("ownerCodeInput").value || "").trim();
+          const up = raw.toUpperCase();
+          if (up === "PILZ-OWNER-2026" || up === "PILZ-EUY8" || up === "PILS-EUY8") {
             if (state.unlockedTitles.indexOf("owner") < 0) state.unlockedTitles.push("owner");
             state.equippedTitle = "owner";
             document.getElementById("ownerCodeInput").value = "";
-            saveState(); renderAll(); renderProfileModal(); renderAdminModal();
+            saveLbEntry(getLocalEntry());
+            saveState();
+            renderAll();
+            renderProfileModal();
+            return toast("OWNER-Titel freigeschaltet!");
+          }
+          if (up === "FALCOSCM") {
+            state.adminUnlocked = true;
+            document.getElementById("ownerCodeInput").value = "";
+            saveState();
+            renderChatUi();
+            closeModal("profileModal");
+            renderAdminModal();
             openModal("adminModal");
-            toast("Admin-Tool freigeschaltet!");
-          } else { toast("Ungültiger Code."); }
+            return toast("Admin-Tool freigeschaltet!");
+          }
+          toast("Ungültiger Code!");
         };
 
-        document.getElementById("adminGiveGemsBtn").onclick = function () { state.gems += 500; saveState(); renderAll(); renderAdminModal(); toast("+500 💎 erhalten!"); };
-        document.getElementById("adminGiveGoldBtn").onclick = function () { grantGold(2000); saveState(); renderAll(); renderAdminModal(); toast("+2000 🪙 erhalten!"); };
-        document.getElementById("adminLuck50Btn").onclick = function () { state.adminLuckMode = "50"; saveState(); renderAll(); renderAdminModal(); toast("+50% Luck aktiviert!"); };
-        document.getElementById("adminLuck100Btn").onclick = function () { state.adminLuckMode = "100"; saveState(); renderAll(); renderAdminModal(); toast("100% Luck aktiviert!"); };
-        document.getElementById("adminLuckOffBtn").onclick = function () { state.adminLuckMode = "off"; saveState(); renderAll(); renderAdminModal(); toast("Luck deaktiviert."); };
+        document.getElementById("adminGiveGemsBtn").onclick = function () { state.gems += 500; saveState(); renderHUD(); toast("+500 💎 erhalten!"); };
+        document.getElementById("adminGiveGoldBtn").onclick = function () { state.gold += 2000; saveState(); renderHUD(); toast("+2000 🪙 erhalten!"); };
+        document.getElementById("adminLuck50Btn").onclick = function () {
+          state.adminLuckMode = state.adminLuckMode === "50" ? "off" : "50";
+          saveState(); renderHUD(); renderAdminModal();
+          toast(state.adminLuckMode === "50" ? "+50% Luck aktiviert!" : "Luck deaktiviert.");
+        };
+        document.getElementById("adminLuck100Btn").onclick = function () {
+          state.adminLuckMode = state.adminLuckMode === "100" ? "off" : "100";
+          saveState(); renderHUD(); renderAdminModal();
+          toast(state.adminLuckMode === "100" ? "100% Luck aktiviert!" : "Luck deaktiviert.");
+        };
+        document.getElementById("adminLuckOffBtn").onclick = function () {
+          state.adminLuckMode = "off";
+          saveState(); renderHUD(); renderAdminModal();
+          toast("Luck deaktiviert.");
+        };
 
         document.getElementById("adminGrantGemsBtn").onclick = function () {
           const t = getTargetGrantInput(); if (!t) return;
           const g = ensureGrantEntry(t.code, t.name);
-          g.entry.gems = (Number(g.entry.gems) || 0) + 500; g.entry.ts = Date.now();
-          g.map[g.up] = g.entry; saveAdminGrantsMap(g.map);
-          renderAdminModal(); toast("+500 💎 an " + g.entry.name + " vergeben.");
+          g.entry.gems = (Number(g.entry.gems) || 0) + 500;
+          g.entry.ts = Date.now();
+          saveAdminGrantsMap(g.map); renderAdminModal();
+          toast("+500 💎 an " + t.name + " (" + t.code + ") vergeben!");
         };
         document.getElementById("adminGrantGoldBtn").onclick = function () {
           const t = getTargetGrantInput(); if (!t) return;
           const g = ensureGrantEntry(t.code, t.name);
-          g.entry.gold = (Number(g.entry.gold) || 0) + 2000; g.entry.ts = Date.now();
-          g.map[g.up] = g.entry; saveAdminGrantsMap(g.map);
-          renderAdminModal(); toast("+2000 🪙 an " + g.entry.name + " vergeben.");
+          g.entry.gold = (Number(g.entry.gold) || 0) + 2000;
+          g.entry.ts = Date.now();
+          saveAdminGrantsMap(g.map); renderAdminModal();
+          toast("+2000 🪙 an " + t.name + " (" + t.code + ") vergeben!");
         };
         document.getElementById("adminGrantLuck50Btn").onclick = function () {
           const t = getTargetGrantInput(); if (!t) return;
           const g = ensureGrantEntry(t.code, t.name);
-          g.entry.luck50 = true; g.entry.ts = Date.now();
-          g.map[g.up] = g.entry; saveAdminGrantsMap(g.map);
-          renderAdminModal(); toast("+50% Luck an " + g.entry.name + " vergeben.");
+          g.entry.luck50 = true;
+          g.entry.ts = Date.now();
+          saveAdminGrantsMap(g.map); renderAdminModal();
+          toast("+50% Luck an " + t.name + " (" + t.code + ") vergeben!");
         };
         document.getElementById("adminGrantTitleBtn").onclick = function () {
           const t = getTargetGrantInput(); if (!t) return;
           const title = (document.getElementById("adminExclusiveTitleInput").value || "").trim().slice(0, 26);
           if (!title) return toast("Titel eingeben!");
           const g = ensureGrantEntry(t.code, t.name);
-          g.entry.title = title; g.entry.ts = Date.now();
-          g.map[g.up] = g.entry; saveAdminGrantsMap(g.map);
-          document.getElementById("adminExclusiveTitleInput").value = "";
-          renderAdminModal(); renderLeaderboard(); renderAll(); toast("Titel '" + title + "' an " + g.entry.name + " vergeben.");
+          g.entry.title = title;
+          g.entry.ts = Date.now();
+          saveAdminGrantsMap(g.map);
+          if (t.code === state.playerCode) { saveLbEntry(getLocalEntry()); renderAll(); }
+          else { renderLeaderboard(); }
+          renderAdminModal();
+          toast("Titel '" + title + "' an " + t.name + " vergeben!");
         };
 
-        const dpsToggleBtn = document.getElementById("dpsToggleBtn");
-        if (dpsToggleBtn) dpsToggleBtn.onclick = function () {
-          const body = document.getElementById("dpsDrawerBody");
-          const arrow = document.getElementById("dpsArrow");
-          if (!body) return;
-          body.classList.toggle("open");
-          if (arrow) arrow.textContent = body.classList.contains("open") ? "▲" : "▼";
-          renderHUD();
-        };
+        document.getElementById("openQuestsBtn").onclick = function () { renderQuestsModal(); openModal("questsModal"); };
+        document.getElementById("openDungeonBtn").onclick = function () { renderDungeonModal(); openModal("dungeonModal"); };
+        document.getElementById("exitDungeonBtn").onclick = function () { exitDungeonToNormal("Zurück in den Normalmodus."); closeModal("dungeonModal"); };
+        document.getElementById("openLbBtn").onclick = function () { renderLeaderboard(); openModal("lbModal"); };
+        document.querySelectorAll("#lbCatBar .subtab-btn").forEach(function (b) { b.onclick = function () { activeLbCat = b.dataset.lbcat; document.querySelectorAll("#lbCatBar .subtab-btn").forEach(function (x) { x.classList.toggle("active", x === b); }); renderLeaderboard(); }; });
+        document.getElementById("lbShareBtn").onclick = function () { try { const code = btoa(unescape(encodeURIComponent(JSON.stringify(getLocalEntry())))); location.hash = "lb=" + code; navigator.clipboard && navigator.clipboard.writeText(location.href); toast("Ranglisten-Link kopiert!"); } catch (_) {} };
+        document.getElementById("lbImportBtn").onclick = function () { const raw = prompt("Ranglisten-Code einfügen:"); if (!raw) return; try { const e = JSON.parse(decodeURIComponent(escape(atob(raw.trim())))); saveLbEntry(e); renderLeaderboard(); toast("Importiert!"); } catch (_) { toast("Ungültiger Code"); } };
 
-        const bossInterruptBtn = document.getElementById("bossInterruptBtn");
-        if (bossInterruptBtn) bossInterruptBtn.onclick = function () {
-          if (!combat.bossTelegraphActive) return;
-          combat.bossTelegraphActive = false;
-          combat.enemyAttackTimer = 2.4;
-          combat.enemyKnockback = 24;
-          combat.screenShake = 8;
-          const dmg = Math.round(calcStats().atk * 1.9);
-          combat.enemyHp -= dmg;
-          combat.damageWindowTotal += dmg;
-          pushCombatLog("⚡ Boss gekontert! -" + dmg);
-          spawnSparks(canvasW * 0.74, canvasH * 0.56, "#fde047", 18);
-          spawnFloat("KONTER -" + dmg, 0.74, 0.36, "#4ade80");
-          checkEnemyDefeated();
-          renderHUD();
+        document.getElementById("openArenaBtn").onclick = function () {
+          document.querySelectorAll("#arenaTabBar .subtab-btn").forEach(function (x, i) { x.classList.toggle("active", i === 0); });
+          document.getElementById("arenaPanel-fight").classList.add("active");
+          document.getElementById("arenaPanel-opponents").classList.remove("active");
+          document.getElementById("arenaPanel-rank").classList.remove("active");
+          renderArenaLists();
+          openModal("arenaModal");
         };
+        document.querySelectorAll("#arenaTabBar .subtab-btn").forEach(function (b) {
+          b.onclick = function () {
+            const t = b.dataset.atab;
+            document.querySelectorAll("#arenaTabBar .subtab-btn").forEach(function (x) { x.classList.toggle("active", x === b); });
+            document.getElementById("arenaPanel-fight").classList.toggle("active", t === "fight");
+            document.getElementById("arenaPanel-opponents").classList.toggle("active", t === "opponents");
+            document.getElementById("arenaPanel-rank").classList.toggle("active", t === "rank");
+            if (t === "rank") {
+              const rBox = document.getElementById("arenaRankList");
+              const entries = loadLbEntries().sort(function (a, b2) { return b2.arenaWins - a.arenaWins; });
+              rBox.innerHTML = entries.map(function (e, i) { return '<div class="item-row"><div class="item-icon">#' + (i + 1) + '</div><div class="item-info"><div class="item-title">' + esc(e.name) + '</div></div><span class="badge-chip badge-green">' + e.arenaWins + ' Siege</span></div>'; }).join("");
+            } else {
+              renderArenaLists();
+            }
+          };
+        });
+        document.getElementById("arenaStartBtn").onclick = startArenaDuel;
+
+        document.getElementById("openEventBtn").onclick = function () { renderEventModal(); openModal("eventModal"); };
+        document.querySelectorAll("#eventTabBar .subtab-btn").forEach(function (b) { b.onclick = function () { const t = b.dataset.etab; document.querySelectorAll("#eventTabBar .subtab-btn").forEach(function (x) { x.classList.toggle("active", x === b); }); document.getElementById("eventPanel-quests").classList.toggle("active", t === "quests"); document.getElementById("eventPanel-rewards").classList.toggle("active", t === "rewards"); document.getElementById("eventPanel-rotation").classList.toggle("active", t === "rotation"); }; });
 
         document.getElementById("openMinigameBtn").onclick = function () {
-          stopMinigameLoop();
-          minigame.finished = false;
-          minigame.lastReward = null;
-          minigame.items = [];
-          minigame.score = 0;
-          minigame.combo = 0;
-          minigame.timeLeft = 18;
-          const box = document.getElementById("mgSummaryBox");
-          if (box) box.style.display = "none";
           renderMinigameHud();
           drawMinigameFrame();
           openModal("minigameModal");
         };
-        document.getElementById("closeMinigameBtn").onclick = function () { stopMinigameLoop(); closeModal("minigameModal"); };
+        document.getElementById("closeMinigameBtn").onclick = function () {
+          stopMinigameLoop();
+          closeModal("minigameModal");
+        };
         document.getElementById("mgStartBtn").onclick = startMinigameRound;
         document.getElementById("mgClaimBtn").onclick = claimMinigameReward;
 
@@ -4561,7 +4638,9 @@
           const updateBasketFromClientX = function (clientX) {
             const rect = mgCanvas.getBoundingClientRect();
             if (!rect.width) return;
-            minigame.basketX = Math.max(0.12, Math.min(0.88, (clientX - rect.left) / rect.width));
+            const ratio = (clientX - rect.left) / rect.width;
+            minigame.basketX = Math.max(0.12, Math.min(0.88, ratio));
+            if (!minigame.running) drawMinigameFrame();
           };
           mgCanvas.addEventListener("pointerdown", function (ev) { minigame.pointerActive = true; updateBasketFromClientX(ev.clientX); });
           mgCanvas.addEventListener("pointermove", function (ev) { if (minigame.pointerActive) updateBasketFromClientX(ev.clientX); });
@@ -4579,24 +4658,26 @@
 
         document.getElementById("openPrestigeBtn").onclick = function () {
           const body = document.getElementById("prestigeBody");
-          const canPrestige = state.stage >= 8 || state.level >= 10;
-          const gain = Math.max(1, Math.floor((state.stage + state.level) / 6));
+          const canPrestige = state.stage >= 5;
+          const gain = Math.max(1, Math.floor(state.stage / 5));
           if (body) {
             body.innerHTML =
-              '<div class="item-row"><div class="item-info"><div class="item-title">Sporen-Essenz: ' + (state.sporeEssence || 0) + ' (Aufstiege: ' + (state.prestigeCount || 0) + ')</div><div class="item-desc">Jede Essenz gibt +5% ATK & +4% HP dauerhaft. Benötigt Stufe 8 oder Lv.10.</div></div></div>' +
-              '<button id="doPrestigeBtn" class="game-btn btn-purple" type="button" ' + (canPrestige ? '' : 'disabled') + '>🌀 Aufsteigen (+' + gain + ' Sporen-Essenz)</button>';
+              '<div class="item-row"><div class="item-info"><div class="item-title">Sporen-Essenz: ' + (state.sporeEssence || 0) + ' 🌀 (Aufstiege: ' + (state.prestigeCount || 0) + ')</div><div class="item-desc">Jede Essenz gibt +5% ATK & +0.4% Max-HP dauerhaft. Benötigt Stufe 5+.</div></div></div>' +
+              '<button id="doPrestigeBtn" class="game-btn btn-purple" type="button" ' + (canPrestige ? '' : 'disabled') + '>Aufsteigen (+' + gain + ' 🌀)</button>';
             const btn = document.getElementById("doPrestigeBtn");
             if (btn) btn.onclick = function () {
+              if (state.stage < 5) return toast("Mindestens Stufe 5 benötigt!");
               state.sporeEssence = (state.sporeEssence || 0) + gain;
               state.prestigeCount = (state.prestigeCount || 0) + 1;
-              state.stage = 1; state.wave = 1; state.level = 1; state.xp = 0; state.gold = 250;
-              combat.heroHp = calcStats().maxHp; resetEnemy();
-              saveGame(false); renderAll(); closeModal("prestigeModal");
-              toast("Sporen-Aufstieg! +" + gain + " Sporen-Essenz");
+              state.stage = 1; state.wave = 1; state.gold = 0;
+              combat.heroHp = calcStats().maxHp;
+              resetEnemy(); saveState(); renderAll(); closeModal("prestigeModal");
+              toast("Sporen-Aufstieg! +" + gain + " 🌀");
             };
           }
           openModal("prestigeModal");
         };
+
         document.getElementById("openBackupBtn").onclick = function () {
           const area = document.getElementById("backupCodeArea");
           if (area) area.value = btoa(unescape(encodeURIComponent(JSON.stringify(state))));
@@ -4605,69 +4686,47 @@
         document.getElementById("exportBackupBtn").onclick = function () {
           const area = document.getElementById("backupCodeArea");
           if (!area) return;
-          area.value = btoa(unescape(encodeURIComponent(JSON.stringify(state))));
-          area.select();
-          try { navigator.clipboard.writeText(area.value); } catch (_) {}
-          toast("Backup-Code kopiert!");
+          const code = btoa(unescape(encodeURIComponent(JSON.stringify(state))));
+          area.value = code;
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).catch(function () {});
+          toast("Backup exportiert & kopiert!");
         };
         document.getElementById("importBackupBtn").onclick = function () {
           const area = document.getElementById("backupCodeArea");
-          if (!area || !area.value.trim()) return toast("Code einfügen!");
+          const raw = (area && area.value || "").trim();
+          if (!raw) return toast("Code einfügen!");
           try {
-            const parsed = JSON.parse(decodeURIComponent(escape(atob(area.value.trim()))));
-            const keepCode = getOrCreateAccountPilzId(state.playerCode);
-            state = Object.assign({}, createInitialState(), parsed, { playerCode: keepCode });
-            combat.heroHp = calcStats().maxHp; resetEnemy();
-            saveGame(false); renderAll(); closeModal("backupModal");
-            toast("Backup importiert!");
-          } catch (_) { toast("Ungültiger Backup-Code."); }
+            const parsed = JSON.parse(decodeURIComponent(escape(atob(raw))));
+            if (!parsed || typeof parsed !== "object") throw new Error("invalid");
+            const preservedId = getOrCreateAccountPilzId(state.playerCode);
+            state = Object.assign({}, createInitialState(), parsed, { playerCode: preservedId });
+            combat.heroHp = calcStats().maxHp;
+            resetEnemy(); saveState(); renderAll(); closeModal("backupModal");
+            toast("Spielstand importiert!");
+          } catch (_) { toast("Ungültiger Backup-Code!"); }
         };
+
         document.getElementById("openSetsBtn").onclick = function () {
           const body = document.getElementById("setsBody");
-          const ownedGear = Object.keys(state.gear || {}).filter(function (k) { return state.gear[k] && state.gear[k].lv > 0; }).length;
-          const eqCos = getEquippedCosmetics().length;
+          const ownedGearSlots = Object.keys(state.gear || {}).filter(function (k) { return state.gear[k] && state.gear[k].lv > 0; }).length;
+          const eqCosCount = getEquippedCosmetics().length;
           const active = getSetBonusesSummary();
           if (body) {
             body.innerHTML =
-              '<div class="item-row"><div class="item-info"><div class="item-title">Wald-Rüstung (6/12 Slots) • ' + ownedGear + '/12</div><div class="item-desc">+8% ATK & +8% HP</div></div><span class="badge-chip ' + (ownedGear >= 6 ? 'badge-green' : '') + '">' + (ownedGear >= 6 ? 'Aktiv' : 'Inaktiv') + '</span></div>' +
-              '<div class="item-row"><div class="item-info"><div class="item-title">Meister-Wächter (12/12 Slots) • ' + ownedGear + '/12</div><div class="item-desc">+15% ATK & +12% Gold</div></div><span class="badge-chip ' + (ownedGear >= 12 ? 'badge-green' : '') + '">' + (ownedGear >= 12 ? 'Aktiv' : 'Inaktiv') + '</span></div>' +
-              '<div class="item-row"><div class="item-info"><div class="item-title">Schmuck-Harmonie (2+ Kosmetik) • ' + eqCos + '</div><div class="item-desc">+10% XP & +10% Gold</div></div><span class="badge-chip ' + (eqCos >= 2 ? 'badge-green' : '') + '">' + (eqCos >= 2 ? 'Aktiv' : 'Inaktiv') + '</span></div>' +
-              '<div class="sub-muted">Aktive Set-Boni: ' + active.length + '</div>';
+              '<div class="item-row"><div class="item-info"><div class="item-title">Wald-Rüstung (6/12 Slots) • ' + ownedGearSlots + '/12</div><div class="item-desc">+8% ATK & +8% HP</div></div><span class="badge-chip ' + (ownedGearSlots >= 6 ? 'badge-green' : '') + '">' + (ownedGearSlots >= 6 ? 'Aktiv' : 'Inaktiv') + '</span></div>' +
+              '<div class="item-row"><div class="item-info"><div class="item-title">Meister-Wächter (12/12 Slots) • ' + ownedGearSlots + '/12</div><div class="item-desc">+15% ATK & +12% Gold</div></div><span class="badge-chip ' + (ownedGearSlots >= 12 ? 'badge-green' : '') + '">' + (ownedGearSlots >= 12 ? 'Aktiv' : 'Inaktiv') + '</span></div>' +
+              '<div class="item-row"><div class="item-info"><div class="item-title">Schmuck-Harmonie (2+ Kosmetik) • ' + eqCosCount + '</div><div class="item-desc">+10% XP & +10% Gold</div></div><span class="badge-chip ' + (eqCosCount >= 2 ? 'badge-green' : '') + '">' + (eqCosCount >= 2 ? 'Aktiv' : 'Inaktiv') + '</span></div>' +
+              '<div class="sub-muted">Aktive Boni: ' + active.length + '</div>';
           }
           openModal("setsModal");
         };
 
-        document.getElementById("openQuestsBtn").onclick = function () { renderQuestsModal(); openModal("questsModal"); };
-        document.getElementById("openDungeonBtn").onclick = function () { renderDungeonModal(); openModal("dungeonModal"); };
-        document.getElementById("exitDungeonBtn").onclick = function () { exitDungeonToNormal("Zurück in den Normalmodus."); closeModal("dungeonModal"); };
-        document.getElementById("openLbBtn").onclick = function () { renderLeaderboard(); openModal("lbModal"); };
-        document.querySelectorAll("#lbCatBar .subtab-btn").forEach(function (b) { b.onclick = function () { document.querySelectorAll("#lbCatBar .subtab-btn").forEach(function (x) { x.classList.remove("active"); }); b.classList.add("active"); activeLbCat = b.dataset.lbcat; renderLeaderboard(); }; });
-        document.getElementById("lbShareBtn").onclick = function () { const code = btoa(unescape(encodeURIComponent(JSON.stringify(getLocalEntry())))); const url = location.origin + location.pathname + "#lb=" + encodeURIComponent(code); try { navigator.clipboard.writeText(url); } catch (_) {} toast("Link kopiert!"); };
-        document.getElementById("lbImportBtn").onclick = function () { const raw = prompt("Code einfügen:"); if (!raw) return; try { const e = JSON.parse(decodeURIComponent(escape(atob(raw.trim())))); if (e && e.code) { saveLbEntry(e); renderLeaderboard(); toast("Importiert!"); } } catch (_) { toast("Ungültig"); } };
-
-        document.getElementById("openArenaBtn").onclick = function () { renderArenaLists(); openModal("arenaModal"); };
-        document.querySelectorAll("#arenaTabBar .subtab-btn").forEach(function (b) { b.onclick = function () { document.querySelectorAll("#arenaTabBar .subtab-btn").forEach(function (x) { x.classList.remove("active"); }); b.classList.add("active"); const t = b.dataset.atab; ["fight", "opponents", "rank"].forEach(function (id) { document.getElementById("arenaPanel-" + id).classList.toggle("active", id === t); }); renderArenaLists(); }; });
-        document.getElementById("arenaStartBtn").onclick = startArenaDuel;
-
-        document.getElementById("openEventBtn").onclick = function () { renderEventModal(); openModal("eventModal"); };
-        document.querySelectorAll("#eventTabBar .subtab-btn").forEach(function (b) { b.onclick = function () { document.querySelectorAll("#eventTabBar .subtab-btn").forEach(function (x) { x.classList.remove("active"); }); b.classList.add("active"); const t = b.dataset.etab; ["quests", "rewards", "rotation"].forEach(function (id) { document.getElementById("eventPanel-" + id).classList.toggle("active", id === t); }); }; });
-
         document.getElementById("openTutorialBtn").onclick = function () { tutStepIdx = 0; renderTutorialStep(); openModal("tutorialModal"); };
         document.getElementById("replayTutorialBtn").onclick = function () { closeModal("profileModal"); tutStepIdx = 0; renderTutorialStep(); openModal("tutorialModal"); };
-        document.getElementById("tutPrevBtn").onclick = function () { tutStepIdx = Math.max(0, tutStepIdx - 1); renderTutorialStep(); };
-        document.getElementById("tutNextBtn").onclick = function () { if (tutStepIdx < TUTORIAL_STEPS.length - 1) { tutStepIdx += 1; renderTutorialStep(); } else { window.skipTutorial(); } };
         document.getElementById("tutSkipBtn").onclick = window.skipTutorial;
-
-        window.addEventListener("resize", function () {
-          resizeCanvas();
-          if (document.getElementById("arenaModal").classList.contains("active")) drawArenaCanvas(performance.now());
-          if (document.getElementById("minigameModal").classList.contains("active")) drawMinigameFrame();
-        });
-        window.addEventListener("storage", function (ev) {
-          if (ev && ev.key === GLOBAL_CHAT_LOCAL_KEY) {
-            setGlobalChatFeed(loadLocalGlobalChat(), false);
-          }
-        });
+        document.getElementById("tutPrevBtn").onclick = function () { tutStepIdx = Math.max(0, tutStepIdx - 1); renderTutorialStep(); };
+        document.getElementById("tutNextBtn").onclick = function () { if (tutStepIdx < TUTORIAL_STEPS.length - 1) { tutStepIdx += 1; renderTutorialStep(); } else window.skipTutorial(); };
+        window.addEventListener("resize", resizeCanvas);
       }
 
       window.attackGuildBoss = function () {
@@ -4675,54 +4734,74 @@
         const today = getTodayKey();
         if (state.guildBossAttackDate !== today) { state.guildBossAttackDate = today; state.guildBossAttacksToday = 0; }
         if ((state.guildBossAttacksToday || 0) >= MAX_GUILD_BOSS_ATTACKS_PER_DAY) return toast("Tageslimit (15/15) erreicht!");
-        state.guildBossAttacksToday = (state.guildBossAttacksToday || 0) + 1;
-        advanceQuestProgress("guildBoss", 1);
         const dmg = Math.max(120, Math.round(calcStats().atk * 4.5));
         g.bossHp = Math.max(0, (Number(g.bossHp != null ? g.bossHp : 5000)) - dmg);
+        state.guildBossAttacksToday = (state.guildBossAttacksToday || 0) + 1;
+        advanceQuestProgress("guildBoss", 1);
+        g.xp += 35;
+        let defeated = false;
+        while (g.xp >= 500) { g.xp -= 500; g.level += 1; }
         if (g.bossHp <= 0) {
-          g.bossMaxHp = Math.round((g.bossMaxHp || 5000) * 1.25);
-          g.bossHp = g.bossMaxHp;
+          defeated = true;
+          state.guildBossKills = (state.guildBossKills || 0) + 1;
           g.bossRewardId = (Number(g.bossRewardId) || 0) + 1;
-          state.guildBossKills += 1;
-          toast("Gilden-Boss besiegt! Belohnung freigeschaltet.");
-        } else { toast("Boss getroffen: -" + dmg + " HP"); }
+          g.bossMaxHp = Math.round((Number(g.bossMaxHp) || 5000) * 1.25);
+          g.bossHp = g.bossMaxHp;
+          appendGuildChatMessage(g.id, "hat den Gilden-Boss besiegt! Belohnung bereit.");
+        }
         saveGuild(g); saveState(); renderAll();
+        toast(defeated ? "Boss besiegt! Belohnung abholen." : ("-" + dmg + " Boss-Schaden!"));
       };
 
-      function init() {
+      function initRealtimeSync() {
         mergeGlobalMessages(loadLocalGlobalChat());
-        try {
-          if ("BroadcastChannel" in window) {
+        if (typeof BroadcastChannel !== "undefined") {
+          try {
             globalChatChannel = new BroadcastChannel(GLOBAL_CHAT_CHANNEL_NAME);
             globalChatChannel.onmessage = function (ev) {
               const d = ev && ev.data;
               if (!d) return;
-              if (d.type === "msg" && d.payload) setGlobalChatFeed(globalChatMessages.concat([d.payload]), false);
-              if (d.type === "clear") { globalChatMessages = []; saveLocalGlobalChat([]); renderChatUi(); }
+              if (d.type === "msg" && d.payload) {
+                mergeGlobalMessages(globalChatMessages.concat([d.payload]));
+                renderChatUi();
+              } else if (d.type === "clear") {
+                globalChatMessages = [];
+                saveLocalGlobalChat([]);
+                renderChatUi();
+              }
             };
+          } catch (_) {}
+        }
+        if (typeof BroadcastChannel !== "undefined") {
+          try { lbChannel = new BroadcastChannel(LB_CHANNEL_NAME); lbChannel.onmessage = function () { renderLeaderboard(); }; } catch (_) {}
+        }
+        window.addEventListener("storage", function (ev) {
+          if (!ev) return;
+          if (ev.key === GLOBAL_CHAT_LOCAL_KEY) {
+            mergeGlobalMessages(loadLocalGlobalChat());
+            renderChatUi();
+          } else if (ev.key === LB_STORAGE_KEY || ev.key === ADMIN_GRANTS_KEY) {
+            renderLeaderboard();
+            renderHUD();
+          } else if (ev.key === GUILDS_KEY || ev.key === GUILD_CHATS_KEY) {
+            renderGuild();
           }
-        } catch (_) {}
+        });
+      }
 
+      function init() {
         try {
           if (location.hash && location.hash.indexOf("#lb=") === 0) {
-            const raw = decodeURIComponent(location.hash.slice(4));
-            const e = JSON.parse(decodeURIComponent(escape(atob(raw))));
-            if (e && e.code) saveLbEntry(e);
+            const raw = location.hash.slice(4);
+            const entry = JSON.parse(decodeURIComponent(escape(atob(raw))));
+            saveLbEntry(entry);
           }
         } catch (_) {}
-        try {
-          if ("BroadcastChannel" in window) {
-            lbChannel = new BroadcastChannel(LB_CHANNEL_NAME);
-            lbChannel.onmessage = function (ev) {
-              if (ev && ev.data && ev.data.type === "lb_entry" && ev.data.entry) { saveLbEntry(ev.data.entry); renderLeaderboard(); }
-            };
-          }
-        } catch (_) {}
-
-        saveLbEntry(getLocalEntry());
         combat.heroHp = calcStats().maxHp;
         resetEnemy();
+        saveLbEntry(getLocalEntry());
         bindUI();
+        initRealtimeSync();
         renderAll();
         resizeCanvas();
         drawScene(performance.now());
@@ -4730,10 +4809,11 @@
         combat.lastFrameAt = performance.now();
         rafId = requestAnimationFrame(mainLoop);
         watchdogTimer = setInterval(function () {
-          if (performance.now() - combat.lastFrameAt > 2500) {
-            if (rafId) cancelAnimationFrame(rafId);
-            resizeCanvas();
+          if (!canvas || canvas.width === 0 || canvas.height === 0) resizeCanvas();
+          if (performance.now() - combat.lastFrameAt > 1500) {
             combat.lastTick = performance.now();
+            drawScene(performance.now());
+            if (rafId) cancelAnimationFrame(rafId);
             rafId = requestAnimationFrame(mainLoop);
           }
         }, 1200);
